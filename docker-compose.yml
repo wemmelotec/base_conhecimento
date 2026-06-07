@@ -1,0 +1,53 @@
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: base-conhecimento-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks:
+      base-conhecimento:
+        # alias para que ES_HOST=http://elastic:9200 resolva corretamente
+        aliases:
+          - elastic
+
+  api:
+    build: ./backend
+    container_name: base-conhecimento-api
+    environment:
+      - ES_HOST=http://elastic:9200
+    ports:
+      - "8000:8000"
+    depends_on:
+      - elasticsearch
+    # bind mount para habilitar o --reload do uvicorn
+    volumes:
+      - ./backend:/app
+    networks:
+      - base-conhecimento
+
+  frontend:
+    build: ./frontend
+    container_name: base-conhecimento-frontend
+    environment:
+      - API_URL=http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+    volumes:
+      - ./frontend:/app
+    networks:
+      - base-conhecimento
+
+volumes:
+  esdata:
+
+networks:
+  base-conhecimento:
+    driver: bridge
